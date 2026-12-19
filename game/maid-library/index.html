@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>Hišna pomočnica v knjižnici</title>
+<meta name="claude:search" content="A 3D third-person cleaning game in a dark wood-panelled library with leather-bound books, brass sconces and a parquet floor. You walk a maid character around the room, sweep dust from the floor with a broom and wipe shelves with a feather duster until the room is clean. The scene and character are built in Blender and rendered in the browser with Three.js, with warm lamplight and soft shadows.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--ink:#f3e6cf;--dim:#c9b391;--acc:#e2b764;--bg:#120b07}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Cormorant Garamond",Georgia,serif;overflow:hidden}
+canvas{display:block;touch-action:none}
+#hud{position:fixed;inset:12px 12px auto 12px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;pointer-events:none}
+.card{background:rgba(18,10,6,.72);backdrop-filter:blur(6px);border:1px solid rgba(226,183,100,.35);border-radius:10px;padding:10px 14px}
+h1{margin:0;font-size:clamp(20px,3.2vw,30px);line-height:1.05;font-weight:600}
+#sub{color:var(--dim);font-size:15px}
+#bar{width:min(260px,60vw);height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:6px}
+#bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+#stats{font-size:17px;text-align:right}
+#stats b{color:var(--acc);font-size:22px}
+#help{position:fixed;left:12px;bottom:12px;font-size:14px;color:var(--dim);max-width:420px}
+#help kbd{font:600 12px system-ui;background:#2b1d12;border:1px solid #6b4f2e;border-radius:4px;padding:1px 5px;color:var(--ink)}
+#tool{position:fixed;right:12px;bottom:12px;display:flex;gap:8px}
+button{font:600 16px "Cormorant Garamond",Georgia,serif;color:var(--ink);background:#2b1d12;border:1px solid #8a6a3a;border-radius:10px;min-height:44px;min-width:44px;padding:8px 14px;cursor:pointer}
+button[aria-pressed=true]{background:#7a5422;border-color:var(--acc)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,#3a2414,#0d0805 70%);z-index:5;text-align:center;padding:20px}
+#load p{color:var(--dim)}
+#done{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,6,3,.6);z-index:4;text-align:center}
+#done .card{padding:28px 34px;max-width:420px}
+#done h2{font-size:40px;margin:0 0 8px;line-height:1.05}
+#stick{position:fixed;left:24px;bottom:70px;width:130px;height:130px;border-radius:50%;border:2px solid rgba(226,183,100,.4);background:rgba(18,10,6,.35);display:none;touch-action:none}
+#stick i{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(226,183,100,.6)}
+#cleanBtn{display:none;position:fixed;right:24px;bottom:80px;width:96px;height:96px;border-radius:50%;font-size:18px}
+@media (pointer:coarse){#stick,#cleanBtn{display:block}#help{display:none}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="load"><div><h1>Hišna pomočnica v knjižnici</h1><p id="lp">Nalagam knjižnico iz Blenderja… 0 %</p></div></div>
+<div id="hud">
+  <div class="card"><h1>Knjižnica</h1><div id="sub">Pometi tla, obriši police</div><div id="bar"><i></i></div></div>
+  <div class="card" id="stats"><div>Prah <b id="left">0</b></div><div id="time">0:00</div></div>
+</div>
+<div id="help" class="card"><kbd>W A S D</kbd> hoja · <kbd>Shift</kbd> tek · <kbd>Presledek</kbd> / levi klik čiščenje · <kbd>Q</kbd> metla ↔ omelo · vleci z miško za kamero, kolešček za zoom</div>
+<div id="tool"><button id="tBroom" aria-pressed="true">Metla</button><button id="tDuster" aria-pressed="false">Omelo</button></div>
+<div id="stick"><i></i></div>
+<button id="cleanBtn">Čisti</button>
+<div id="done"><div class="card"><h2>Bleščeče čisto!</h2><p id="dmsg"></p><button id="again">Še enkrat</button></div></div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const $ = id => document.getElementById(id);
+
+// ------------------------------------------------------------ renderer
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0705);
+scene.fog = new THREE.FogExp2(0x1a0f08, 0.035);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.22;
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 60);
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// lights: soft warm fill + a shadow-casting ceiling key; lamp lights added from the GLB
+scene.add(new THREE.HemisphereLight(0xffd9a8, 0x2a1508, 0.35));
+const key = new THREE.SpotLight(0xffd6a0, 60, 14, Math.PI / 3.2, 0.6, 1.6);
+key.position.set(0, 4.1, 0); key.target.position.set(0, 0, 0);
+key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 4;
+scene.add(key, key.target);
+
+// ------------------------------------------------------------ game state
+const P = {}; // character pivots
+let maid, broom, duster, broomHead, dusterHead;
+const dusts = [];
+let tool = 'broom', cleaning = false, started = 0, finished = false, total = 0;
+const state = {x: 0, z: 0, yaw: Math.PI, speed: 0, phase: 0, sweepT: 0, reachH: 1.2};
+const cam = {yaw: 0.25, pitch: 0.28, dist: 3.2};
+const keys = {};
+const BOUND = {x: 5.15, z: 4.15};
+const obstacles = [
+  {x: 1.6, z: -1.2, hx: 0.9, hz: 0.5},              // desk
+  {x: -2.4, z: -1.6, r: 0.65}, {x: -3.4, z: -0.2, r: 0.65}, // chairs
+  {x: 3.6, z: 2.6, r: 0.4}                          // globe
+];
+
+// ------------------------------------------------------------ load GLB
+const loader = new GLTFLoader();
+loader.load('assets/library.glb', gltf => {
+  const root = gltf.scene;
+  scene.add(root);
+  const lampPos = [];
+  root.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = !/^(Floor|Rug|Ceiling|Wall|Beam)/.test(o.name);
+      o.receiveShadow = true;
+      const m = o.material;
+      if (/Lace/.test(m.name)) { m.alphaTest = 0.45; m.transparent = false; m.side = THREE.DoubleSide; }
+      if (/Dress|Apron|Hair|Skirt|Petticoat|Feather|LampShade|Stocking/.test(m.name)) m.side = THREE.DoubleSide;
+      if (/LampShade/.test(m.name)) { m.emissiveIntensity = 2.2; o.castShadow = false; }
+      if (/Bulb/.test(m.name)) { m.emissiveIntensity = 6; o.castShadow = false; }
+      if (/Skin/.test(m.name)) { m.roughness = 0.55; }
+      if (m.map) m.map.anisotropy = 8;
+    }
+    if (/^LampLight/.test(o.name)) lampPos.push(o);
+    if (/^DustShelf/.test(o.name)) o.userData.shelf = true;
+  });
+  lampPos.forEach((o, i) => {
+    const l = new THREE.PointLight(0xffb266, i >= 10 ? 1.6 : 2.6, 7, 2);
+    o.add(l);
+  });
+  maid = root.getObjectByName('Maid');
+  for (const n of ['Hips','Spine','Neck','Head','Shoulder_L','Shoulder_R','Elbow_L','Elbow_R','Wrist_L','Wrist_R','Hip_L','Hip_R','Knee_L','Knee_R','Ankle_L','Ankle_R'])
+    P[n] = root.getObjectByName(n);
+  for (const k in P) P[k].userData.rest = P[k].rotation.clone();
+  broom = root.getObjectByName('Tool_Broom');
+  duster = root.getObjectByName('Tool_Duster');
+  broomHead = root.getObjectByName('BroomHead');
+  dusterHead = new THREE.Object3D(); duster.add(dusterHead);
+  dusterHead.position.copy(duster.worldToLocal(root.getObjectByName('Feather_0').getWorldPosition(new THREE.Vector3())));
+  setupDust(root);
+  restore(window.claude?.hot?.data);
+  $('load').style.display = 'none';
+  started = performance.now() - (state.elapsed || 0);
+  window.claude?.hot?.snapshot?.(() => ({x: state.x, z: state.z, yaw: state.yaw, tool, clean: dusts.map(d => d.amount), elapsed: performance.now() - started}));
+  renderer.setAnimationLoop(tick);
+  window.__dbg = {camera, state, maid, scene};
+}, e => { if (e.total) $('lp').textContent = `Nalagam knjižnico iz Blenderja… ${Math.round(e.loaded / e.total * 100)} %`; else $('lp').textContent = `Nalagam… ${(e.loaded / 1e6).toFixed(1)} MB`; },
+err => { $('lp').textContent = 'Napaka pri nalaganju: ' + err.message; });
+
+function restore(d) {
+  if (!d) return;
+  Object.assign(state, {x: d.x ?? 0, z: d.z ?? 0, yaw: d.yaw ?? Math.PI, elapsed: d.elapsed});
+  if (d.tool) setTool(d.tool);
+  d.clean?.forEach((a, i) => { if (dusts[i]) setAmount(dusts[i], a); });
+}
+
+// ------------------------------------------------------------ dust
+function dustTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(128, 128, 10, 128, 128, 126);
+  grad.addColorStop(0, 'rgba(120,108,92,.85)'); grad.addColorStop(.6, 'rgba(110,98,84,.5)'); grad.addColorStop(1, 'rgba(100,90,80,0)');
+  g.fillStyle = grad; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) {
+    const a = Math.random() * 6.283, r = Math.pow(Math.random(), .7) * 120;
+    g.fillStyle = `rgba(${150 + Math.random() * 60 | 0},${140 + Math.random() * 50 | 0},${120 + Math.random() * 40 | 0},${Math.random() * .7})`;
+    g.fillRect(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, Math.random() * 3, Math.random() * 3);
+  }
+  g.strokeStyle = 'rgba(160,150,135,.6)';
+  for (let i = 0; i < 40; i++) { g.beginPath(); const x = 40 + Math.random() * 176, y = 40 + Math.random() * 176; g.moveTo(x, y); g.bezierCurveTo(x + 10, y - 8, x + 14, y + 10, x + Math.random() * 30 - 15, y + Math.random() * 30 - 15); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+function setupDust(root) {
+  const tex = dustTexture();
+  const mk = (w) => {
+    const m = new THREE.MeshStandardMaterial({map: tex, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2});
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w), m);
+    mesh.rotation.x = -Math.PI / 2; mesh.rotation.z = Math.random() * 6.28; mesh.receiveShadow = true;
+    scene.add(mesh); return mesh;
+  };
+  // floor patches
+  let tries = 0;
+  while (dusts.filter(d => !d.shelf).length < 22 && tries++ < 500) {
+    const x = (Math.random() * 2 - 1) * (BOUND.x - 0.3), z = (Math.random() * 2 - 1) * (BOUND.z - 0.3);
+    if (blocked(x, z, 0.2) || dusts.some(d => Math.hypot(d.x - x, d.z - z) < 1.1)) continue;
+    const mesh = mk(0.7 + Math.random() * 0.5); mesh.position.set(x, 0.012, z);
+    dusts.push({mesh, x, z, y: 0, amount: 1, shelf: false});
+  }
+  // shelf patches (only reachable heights)
+  const spots = [];
+  root.traverse(o => { if (o.userData.shelf) spots.push(o.getWorldPosition(new THREE.Vector3())); });
+  spots.filter(p => p.y < 2.0).sort(() => Math.random() - .5).slice(0, 16).forEach(p => {
+    const mesh = mk(0.5);
+    // nudge inward onto the shelf board
+    const nx = Math.abs(p.x) > 5.4 ? -Math.sign(p.x) : 0, nz = Math.abs(p.z) > 4.4 ? -Math.sign(p.z) : 0;
+    mesh.position.set(p.x - nx * 0.12, p.y + 0.008, p.z - nz * 0.12);
+    mesh.scale.set(1, 0.5, 1);
+    dusts.push({mesh, x: p.x + nx * 0.25, z: p.z + nz * 0.25, y: p.y, amount: 1, shelf: true});
+  });
+  total = dusts.length;
+  updateHud();
+}
+
+function setAmount(d, a) {
+  d.amount = Math.max(0, a);
+  d.mesh.material.opacity = Math.min(1, d.amount * 1.15);
+  d.mesh.visible = d.amount > 0.01;
+}
+
+// particles for dust puffs
+const PN = 400, pGeo = new THREE.BufferGeometry(), pPos = new Float32Array(PN * 3), pVel = new Float32Array(PN * 3), pLife = new Float32Array(PN);
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pMat = new THREE.PointsMaterial({color: 0xcbb89a, size: 0.025, transparent: true, opacity: 0.55, depthWrite: false});
+const puffs = new THREE.Points(pGeo, pMat); puffs.frustumCulled = false; scene.add(puffs);
+let pNext = 0;
+function puff(p, n = 3) {
+  for (let k = 0; k < n; k++) {
+    const i = pNext++ % PN;
+    pPos.set([p.x + (Math.random() - .5) * .3, p.y + Math.random() * .05, p.z + (Math.random() - .5) * .3], i * 3);
+    pVel.set([(Math.random() - .5) * .4, .15 + Math.random() * .35, (Math.random() - .5) * .4], i * 3);
+    pLife[i] = 1.6;
+  }
+}
+
+// ------------------------------------------------------------ input
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Space') { cleaning = true; e.preventDefault(); }
+  if (e.code === 'KeyQ') setTool(tool === 'broom' ? 'duster' : 'broom');
+});
+addEventListener('keyup', e => { keys[e.code] = false; if (e.code === 'Space') cleaning = false; });
+let drag = null;
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' && e.button === 0) cleaning = true;
+  drag = {x: e.clientX, y: e.clientY, id: e.pointerId};
+});
+addEventListener('pointermove', e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  cam.yaw -= (e.clientX - drag.x) * 0.006; cam.pitch = THREE.MathUtils.clamp(cam.pitch + (e.clientY - drag.y) * 0.004, -0.1, 1.1);
+  drag.x = e.clientX; drag.y = e.clientY;
+});
+addEventListener('pointerup', e => { if (drag?.id === e.pointerId) drag = null; if (e.pointerType === 'mouse') cleaning = false; });
+renderer.domElement.addEventListener('wheel', e => { cam.dist = THREE.MathUtils.clamp(cam.dist + e.deltaY * 0.002, 1.4, 6); }, {passive: true});
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+
+// touch joystick + clean button
+const stick = $('stick'), knob = stick.querySelector('i'), joy = {x: 0, y: 0};
+stick.addEventListener('pointerdown', e => { stick.setPointerCapture(e.pointerId); moveStick(e); e.stopPropagation(); });
+stick.addEventListener('pointermove', e => { if (stick.hasPointerCapture(e.pointerId)) moveStick(e); });
+stick.addEventListener('pointerup', () => { joy.x = joy.y = 0; knob.style.transform = ''; });
+function moveStick(e) {
+  const r = stick.getBoundingClientRect(); let x = (e.clientX - r.left - 65) / 50, y = (e.clientY - r.top - 65) / 50;
+  const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
+  joy.x = x; joy.y = y; knob.style.transform = `translate(${x * 40}px,${y * 40}px)`;
+}
+const cb = $('cleanBtn');
+cb.addEventListener('pointerdown', e => { cleaning = true; e.stopPropagation(); });
+cb.addEventListener('pointerup', () => cleaning = false);
+cb.addEventListener('pointerleave', () => cleaning = false);
+
+function setTool(t) {
+  tool = t;
+  $('tBroom').setAttribute('aria-pressed', t === 'broom'); $('tDuster').setAttribute('aria-pressed', t === 'duster');
+}
+$('tBroom').onclick = () => setTool('broom');
+$('tDuster').onclick = () => setTool('duster');
+$('again').onclick = () => { dusts.forEach(d => setAmount(d, 1)); finished = false; started = performance.now(); $('done').style.display = 'none'; updateHud(); };
+
+// ------------------------------------------------------------ helpers
+function blocked(x, z, pad = 0.3) {
+  if (Math.abs(x) > BOUND.x || Math.abs(z) > BOUND.z) return true;
+  return obstacles.some(o => o.r ? Math.hypot(x - o.x, z - o.z) < o.r + pad : Math.abs(x - o.x) < o.hx + pad && Math.abs(z - o.z) < o.hz + pad);
+}
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function updateHud() {
+  const left = dusts.filter(d => d.amount > 0.01).length;
+  $('left').textContent = left;
+  document.querySelector('#bar i').style.width = (total ? (1 - left / total) * 100 : 0) + '%';
+  return left;
+}
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+function setRot(n, x = 0, y = 0, z = 0, k = 12, dt = 0.016) {
+  const o = P[n], r = o.userData.rest;
+  o.rotation.x = damp(o.rotation.x, r.x + x, k, dt); o.rotation.y = damp(o.rotation.y, r.y + y, k, dt); o.rotation.z = damp(o.rotation.z, r.z + z, k, dt);
+}
+
+// ------------------------------------------------------------ main loop
+const clock = new THREE.Clock();
+const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
+let hudT = 0;
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+
+  // movement relative to camera
+  let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+  let iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.y;
+  const il = Math.min(1, Math.hypot(ix, iz));
+  const run = keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.9;
+  const target = il > 0.05 ? (run ? 2.6 : 1.3) * il * (cleaning ? 0.45 : 1) : 0;
+  state.speed = damp(state.speed, target, 8, dt);
+  if (il > 0.05) {
+    const a = Math.atan2(ix, iz) + cam.yaw + Math.PI;
+    const wantYaw = a;
+    let d = ((wantYaw - state.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    state.yaw += d * (1 - Math.exp(-10 * dt));
+  }
+  const nx = state.x + Math.sin(state.yaw) * state.speed * dt, nz = state.z + Math.cos(state.yaw) * state.speed * dt;
+  if (!blocked(nx, state.z)) state.x = nx;
+  if (!blocked(state.x, nz)) state.z = nz;
+  maid.position.set(state.x, 0, state.z);
+  maid.rotation.y = state.yaw;
+
+  // auto tool choice near shelves when cleaning
+  const fwdX = Math.sin(state.yaw), fwdZ = Math.cos(state.yaw);
+  const nearShelf = dusts.filter(d => d.shelf && d.amount > 0.01).map(d => ({d, dist: Math.hypot(d.x - state.x, d.z - state.z)})).sort((a, b) => a.dist - b.dist)[0];
+  if (cleaning && nearShelf && nearShelf.dist < 1.0 && tool !== 'duster') setTool('duster');
+  if (cleaning && tool === 'duster' && (!nearShelf || nearShelf.dist > 1.6) && Math.max(Math.abs(state.x) / BOUND.x, Math.abs(state.z) / BOUND.z) < 0.8) setTool('broom');
+  broom.visible = tool === 'broom';
+  duster.visible = tool === 'duster';
+
+  animate(dt, t, nearShelf);
+  if (cleaning && !finished) clean(dt);
+
+  // particles
+  for (let i = 0; i < PN; i++) if (pLife[i] > 0) {
+    pLife[i] -= dt;
+    pPos[i * 3] += pVel[i * 3] * dt; pPos[i * 3 + 1] += pVel[i * 3 + 1] * dt; pPos[i * 3 + 2] += pVel[i * 3 + 2] * dt;
+    pVel[i * 3 + 1] -= 0.08 * dt;
+    if (pLife[i] <= 0) pPos[i * 3 + 1] = -10;
+  }
+  pGeo.attributes.position.needsUpdate = true;
+
+  // camera follow
+  const focus = tmp.set(state.x, 1.25, state.z);
+  const cx = focus.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
+  const cz = focus.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * cam.dist;
+  const cy = focus.y + Math.sin(cam.pitch) * cam.dist;
+  tmp2.set(THREE.MathUtils.clamp(cx, -5.45, 5.45), THREE.MathUtils.clamp(cy, 0.3, 4.0), THREE.MathUtils.clamp(cz, -4.45, 4.45));
+  if (!camera.userData.init) { camera.position.copy(tmp2); camera.userData.init = 1; }
+  camera.position.lerp(tmp2, 1 - Math.exp(-8 * dt));
+  camera.lookAt(focus);
+
+  if ((hudT += dt) > 0.25 && !finished) { hudT = 0; $('time').textContent = fmt((performance.now() - started) / 1000); }
+  renderer.render(scene, camera);
+}
+
+function animate(dt, t, nearShelf) {
+  const moving = state.speed > 0.1;
+  const sp = state.speed;
+  state.phase += dt * (2.2 + sp * 3.2);
+  const p = state.phase, s = Math.sin(p), c = Math.cos(p);
+  const w = Math.min(1, sp / 1.3);       // walk weight
+  const breathe = Math.sin(t * 1.7) * 0.02;
+
+  // legs
+  setRot('Hip_L', -s * 0.45 * w, 0, 0, 14, dt);
+  setRot('Hip_R', s * 0.45 * w, 0, 0, 14, dt);
+  setRot('Knee_L', Math.max(0, c) * 0.85 * w + 0.03, 0, 0, 14, dt);
+  setRot('Knee_R', Math.max(0, -c) * 0.85 * w + 0.03, 0, 0, 14, dt);
+  setRot('Ankle_L', -Math.max(0, c) * 0.3 * w, 0, 0, 14, dt);
+  setRot('Ankle_R', -Math.max(0, -c) * 0.3 * w, 0, 0, 14, dt);
+  P.Hips.position.y = P.Hips.userData.y0 ??= P.Hips.position.y;
+  P.Hips.position.y = P.Hips.userData.y0 + Math.abs(Math.cos(p)) * 0.025 * w - 0.012 * w;
+  setRot('Hips', 0, s * 0.08 * w, Math.sin(p) * 0.03 * w, 10, dt);
+
+  // upper body
+  let spineX = breathe - 0.04 * w, spineY = -s * 0.06 * w, headX = 0, headY = 0;
+  let shL = [s * 0.35 * w + breathe, 0, 0.1], elL = -0.15 - 0.2 * w;
+  let shR = [-s * 0.35 * w + breathe, 0, -0.1], elR = -0.15 - 0.2 * w, wrR = 0;
+
+  if (cleaning && tool === 'broom') {
+    state.sweepT += dt * 5.5;
+    const sw = Math.sin(state.sweepT);
+    spineX = 0.28; spineY = sw * 0.18;
+    shR = [-0.55, 0, -0.15 + sw * 0.35]; elR = -0.35;
+    shL = [-0.75, 0, 0.45 + sw * 0.25]; elL = -0.6;
+    headX = 0.15;
+  } else if (cleaning && tool === 'duster') {
+    state.sweepT += dt * 9;
+    const sw = Math.sin(state.sweepT);
+    const h = nearShelf && nearShelf.dist < 1.5 ? nearShelf.d.y : 1.1;
+    state.reachH = damp(state.reachH, h, 6, dt);
+    const ang = Math.acos(THREE.MathUtils.clamp((1.39 - state.reachH - 0.1) / 0.75, -1, 1));
+    spineX = state.reachH < 1.0 ? 0.45 : 0.08;
+    shR = [-ang + (state.reachH < 1.0 ? 0.45 : 0), 0, -0.1 + sw * 0.25]; elR = -0.2 + sw * 0.1;
+    headX = state.reachH > 1.5 ? -0.25 : 0.2;
+  }
+  setRot('Spine', spineX, spineY, 0, 8, dt);
+  setRot('Neck', headX * 0.5, -spineY * 0.5, 0, 8, dt);
+  setRot('Head', headX * 0.5, -spineY * 0.4, Math.sin(t * 0.6) * 0.03, 8, dt);
+  setRot('Shoulder_L', ...shL, 10, dt); setRot('Elbow_L', elL, 0, 0, 10, dt);
+  setRot('Shoulder_R', ...shR, 10, dt); setRot('Elbow_R', elR, 0, 0, 10, dt);
+  setRot('Wrist_R', wrR, 0, 0, 10, dt);
+  duster.rotation.x = Math.PI;
+
+  // keep the broom head on the floor: bisection on the tool tilt
+  if (tool === 'broom' && !(cleaning && tool === 'broom')) broom.rotation.x = damp(broom.rotation.x, 0, 8, dt);
+  if (cleaning && tool === 'broom') {
+    maid.updateMatrixWorld(true);
+    let lo = -1.4, hi = 1.4;
+    for (let i = 0; i < 10; i++) {
+      const mid = (lo + hi) / 2; broom.rotation.x = mid; broom.updateMatrixWorld(true);
+      const low = headLow();
+      if (low > 0.02) lo = mid; else hi = mid;
+    }
+  }
+}
+
+const hb = new THREE.Box3();
+function headLow() { hb.setFromObject(broomHead, true); return hb.min.y; }
+
+function clean(dt) {
+  const tipPos = (tool === 'broom' ? hb.setFromObject(broomHead, true).getCenter(tmp) : dusterHead.getWorldPosition(tmp));
+  let any = false;
+  for (const d of dusts) {
+    if (d.amount <= 0.01) continue;
+    if (d.shelf !== (tool === 'duster')) continue;
+    const dx = d.mesh.position.x - tipPos.x, dz = d.mesh.position.z - tipPos.z;
+    const hd = Math.hypot(dx, dz);
+    const reach = d.shelf ? (Math.hypot(d.x - state.x, d.z - state.z) < 1.0 && Math.abs(d.y - tipPos.y) < 0.5) : hd < 0.6;
+    if (reach) {
+      setAmount(d, d.amount - dt * (d.shelf ? 0.55 : 0.45));
+      any = true;
+      if (Math.random() < 0.6) puff(d.mesh.position, 2);
+      if (d.amount <= 0.01) {
+        puff(d.mesh.position, 30);
+        if (updateHud() === 0) win();
+      }
+    }
+  }
+  if (any) document.querySelector('#bar i').style.width = (1 - dusts.reduce((a, d) => a + d.amount, 0) / total) * 100 + '%';
+}
+
+function win() {
+  finished = true; cleaning = false;
+  $('dmsg').textContent = `Vsa tla pometena in police obrisane v ${fmt((performance.now() - started) / 1000)}.`;
+  $('done').style.display = 'grid';
+}
+</script>
+</body>
+</html>
