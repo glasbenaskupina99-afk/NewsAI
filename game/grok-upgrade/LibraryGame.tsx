@@ -477,49 +477,176 @@ function maidKey() {
 
 type FrameSet = Record<"idle" | "w0" | "w1" | "w2" | "w3" | "dust" | "bow" | "kneel", THREE.Texture>;
 
+/*
+ * The maid is still Grok's photo sprites, but now animated as a soft 2.5D puppet:
+ *  - frames cross-fade (walk cycle blends w0→w1→w2→w3, state changes fade in ~0.18 s)
+ *  - a vertex shader bends the picture: legs and skirt swing with the step, hips and torso
+ *    counter-sway, hair trails behind, chest breathes, the arm shakes while dusting
+ *  - body inertia: leans into turns and forward when speeding up, squashes on each footfall
+ *  - the card is slightly curved so light rolls across it instead of looking flat
+ */
+const PUPPET_VERT = /* glsl */ `
+  float pv = position.y / uH + 0.5;          // 0 feet … 1 head
+  float pu = position.x / uW;                // -0.5 … 0.5
+  float legs = 1.0 - smoothstep(0.05, 0.42, pv);
+  float skirt = smoothstep(0.34, 0.44, pv) * (1.0 - smoothstep(0.52, 0.62, pv));
+  float upper = smoothstep(0.45, 0.78, pv);
+  float hair = smoothstep(0.62, 0.95, pv);
+  float chest = smoothstep(0.55, 0.66, pv) * (1.0 - smoothstep(0.72, 0.8, pv));
+  float st = uPhase * 3.14159265;
+  // stepping: legs swing, skirt follows a little later and flares at its hem
+  transformed.x += uWalk * sin(st) * 0.045 * legs * (1.0 - pv * 1.6);
+  transformed.x += uWalk * sin(st - 0.9) * 0.028 * skirt * (0.6 + abs(pu) * 1.6);
+  transformed.y += uWalk * abs(sin(st - 0.9)) * 0.012 * skirt;
+  // hips / torso counter-sway, idle weight shift
+  transformed.x += upper * (uWalk * sin(st + 1.5708) * 0.014 + uIdle * sin(uTime * 0.9) * 0.01 + uLeanX);
+  // hair trails behind the motion
+  transformed.x += hair * (sin(uTime * 1.4 - st * 0.5) * 0.006 - uLeanX * 0.6 + uWalk * sin(st - 2.0) * 0.01) * (pv - 0.6);
+  // breathing
+  transformed.x *= 1.0 + chest * sin(uTime * 1.7) * 0.012 * uIdle;
+  transformed.y += upper * sin(uTime * 1.7) * 0.004 * uIdle;
+  // dusting: upper body and arm scrub
+  transformed.x += uDust * upper * sin(uTime * 15.0) * 0.022 * (0.4 + abs(pu));
+  transformed.y += uDust * upper * cos(uTime * 15.0) * 0.009;
+  // footfall squash (feet stay planted)
+  transformed.y -= uSquash * pv * 0.03;
+  // gentle curvature so the sprite catches light like a body
+  transformed.z += (0.25 - pu * pu) * 0.12;
+`;
+
+function makePuppet(mat: THREE.Material, uniforms: Record<string, THREE.IUniform>, blendMap: boolean) {
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uH,uW,uPhase,uWalk,uIdle,uDust,uSquash,uLeanX,uTime;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\n" + PUPPET_VERT);
+    if (blendMap) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform sampler2D uMap2;\nuniform float uMix;")
+        .replace(
+          "#include <map_fragment>",
+          `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = mix(texture2D(map, vMapUv), texture2D(uMap2, vMapUv), uMix);
+  diffuseColor *= sampledDiffuseColor;
+#endif`,
+        )
+        .replace(
+          "#include <emissivemap_fragment>",
+          `#ifdef USE_EMISSIVEMAP
+  totalEmissiveRadiance *= mix(texture2D(emissiveMap, vEmissiveMapUv), texture2D(uMap2, vEmissiveMapUv), uMix).rgb;
+#endif`,
+        );
+    }
+  };
+  mat.customProgramCacheKey = () => (blendMap ? "maid-puppet-blend" : "maid-puppet");
+}
+
 function Maid({ sets, shadow }: { sets: [FrameSet, FrameSet]; shadow: THREE.Texture }) {
   const group = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
   const sprite = useRef<THREE.Mesh>(null);
-  const mat = useRef<THREE.MeshStandardMaterial>(null);
-  useFrame(() => {
+  const blob = useRef<THREE.Mesh>(null);
+  const st = useRef({ a: sets[0].idle, b: sets[0].idle, mix: 0, fade: 1, key: "idle", yaw: sim.yaw, speed: 0, turn: 0, acc: 0, walk: 0, dust: 0, idle: 1, lastStep: 0, squash: 0 });
+
+  const { geo, mat, depth, u } = useMemo(() => {
+    const u: Record<string, THREE.IUniform> = {
+      uH: { value: MAID_H }, uW: { value: MAID_W }, uPhase: { value: 0 }, uWalk: { value: 0 }, uIdle: { value: 1 },
+      uDust: { value: 0 }, uSquash: { value: 0 }, uLeanX: { value: 0 }, uTime: { value: 0 },
+      uMap2: { value: sets[0].idle }, uMix: { value: 0 },
+    };
+    const geo = new THREE.PlaneGeometry(MAID_W, MAID_H, 16, 40);
+    const mat = new THREE.MeshStandardMaterial({
+      map: sets[0].idle, emissive: "#ffffff", emissiveMap: sets[0].idle, emissiveIntensity: 0.36,
+      roughness: 0.92, metalness: 0, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide,
+    });
+    makePuppet(mat, u, true);
+    const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: sets[0].idle, alphaTest: 0.35, side: THREE.DoubleSide });
+    makePuppet(depth, u, false);
+    return { geo, mat, depth, u };
+  }, [sets]);
+
+  useFrame((_, delta) => {
     const g = group.current;
-    const m = mat.current;
-    if (!g || !m || !sprite.current) return;
+    const s = st.current;
+    if (!g || !body.current || !sprite.current) return;
+    const dt = Math.min(delta, 0.05);
+    const set = sets[sim.maid === 1 ? 1 : 0];
+    const hugging = sim.anim === "hug";
+    g.visible = !hugging;
     g.position.set(sim.x, 0, sim.z);
     g.rotation.set(0, sim.yaw + Math.PI, 0);
-    g.visible = sim.anim !== "hug";
-    const stepping = sim.anim === "walk";
-    const bob = stepping ? Math.abs(Math.sin(sim.walkPhase * Math.PI * 0.5)) * 0.045 : 0;
-    sprite.current.visible = sim.anim !== "hug";
-    sprite.current.rotation.x = sim.penance === "none" ? sim.lean * 0.62 : 0;
-    sprite.current.rotation.z = stepping ? Math.sin(sim.walkPhase * Math.PI * 0.5) * 0.028 : 0;
-    sprite.current.position.y = MAID_H / 2 + bob - sim.lean * 0.18;
-    const tex = sets[sim.maid === 1 ? 1 : 0][maidKey()];
-    if (m.map !== tex) {
-      m.map = tex;
-      m.emissiveMap = tex;
-      m.needsUpdate = true;
+
+    // --- frame selection with cross-fades
+    const key = maidKey();
+    if (sim.anim === "walk") {
+      const ph = sim.walkPhase;
+      const i = Math.floor(ph) % 4;
+      const f = ph - Math.floor(ph);
+      s.a = set[`w${i}` as "w0"];
+      s.b = set[`w${(i + 1) % 4}` as "w0"];
+      s.mix = THREE.MathUtils.smoothstep(f, 0.45, 1);
+      s.key = "walk";
+      // footfall each half cycle → short squash
+      const step = Math.floor(ph * 2);
+      if (step !== s.lastStep) {
+        s.lastStep = step;
+        s.squash = 1;
+      }
+    } else {
+      if (key !== s.key) {
+        s.a = s.mix > 0.5 ? s.b : s.a;
+        s.b = set[key];
+        s.fade = 0;
+        s.key = key;
+      }
+      s.fade = Math.min(1, s.fade + dt / 0.18);
+      s.mix = s.fade;
     }
+    s.squash = Math.max(0, s.squash - dt * 7);
+
+    // --- motion weights and inertia
+    const k = 1 - Math.exp(-8 * dt);
+    const dyaw = Math.atan2(Math.sin(sim.yaw - s.yaw), Math.cos(sim.yaw - s.yaw));
+    s.yaw = sim.yaw;
+    s.turn += (THREE.MathUtils.clamp(dyaw / Math.max(dt, 1e-3), -6, 6) - s.turn) * k;
+    s.acc += ((sim.speed - s.speed) / Math.max(dt, 1e-3) - s.acc) * k;
+    s.speed = sim.speed;
+    s.walk += ((sim.anim === "walk" ? Math.min(1, sim.speed / 2.2) : 0) - s.walk) * k;
+    s.dust += ((sim.anim === "dust" ? 1 : 0) - s.dust) * k;
+    s.idle += ((sim.anim === "idle" ? 1 : 0.35) - s.idle) * k;
+
+    const m = sprite.current.material as THREE.MeshStandardMaterial;
+    if (m.map !== s.a) {
+      m.map = s.a;
+      m.emissiveMap = s.a;
+      depth.map = s.a;
+    }
+    u.uMap2!.value = s.b;
+    u.uMix!.value = s.mix;
+    u.uPhase!.value = sim.walkPhase;
+    u.uWalk!.value = s.walk;
+    u.uDust!.value = s.dust;
+    u.uIdle!.value = s.idle;
+    u.uSquash!.value = s.squash * s.walk;
+    u.uLeanX!.value = THREE.MathUtils.clamp(-s.turn * 0.012, -0.05, 0.05);
+    u.uTime!.value = performance.now() / 1000;
+
+    // whole-body lean: into turns (z) and forward with acceleration/speed (x)
+    const forward = THREE.MathUtils.clamp(s.walk * 0.05 + s.acc * 0.01, -0.06, 0.12);
+    body.current.rotation.z = THREE.MathUtils.clamp(s.turn * 0.025, -0.09, 0.09);
+    body.current.rotation.x = forward;
+    const bob = Math.abs(Math.sin(sim.walkPhase * Math.PI)) * 0.03 * s.walk;
+    sprite.current.rotation.x = sim.penance === "none" ? sim.lean * 0.62 : 0;
+    sprite.current.position.y = MAID_H / 2 + bob - sim.lean * 0.18;
+    if (blob.current) blob.current.scale.setScalar(1 - bob * 2);
   });
+
   return (
     <group ref={group}>
-      <mesh ref={sprite} position={[0, MAID_H / 2, 0]} rotation={[0, Math.PI, 0]} castShadow>
-        <planeGeometry args={[MAID_W, MAID_H]} />
-        <meshStandardMaterial
-          ref={mat}
-          map={sets[0].idle}
-          emissive="#ffffff"
-          emissiveMap={sets[0].idle}
-          emissiveIntensity={0.36}
-          roughness={1}
-          metalness={0}
-          transparent
-          alphaTest={0.35}
-          side={THREE.DoubleSide}
-          shadowSide={THREE.DoubleSide}
-        />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.012, 0]}>
+      <group ref={body}>
+        <mesh ref={sprite} geometry={geo} material={mat} customDepthMaterial={depth} position={[0, MAID_H / 2, 0]} rotation={[0, Math.PI, 0]} castShadow />
+      </group>
+      <mesh ref={blob} rotation-x={-Math.PI / 2} position={[0, 0.012, 0]}>
         <circleGeometry args={[0.42, 24]} />
         <meshBasicMaterial map={shadow} color="#000000" transparent opacity={0.55} depthWrite={false} />
       </mesh>
@@ -848,7 +975,7 @@ export default function LibraryGame() {
     <div className="absolute inset-0 touch-none select-none">
       <Suspense fallback={null}>
         <Canvas
-          shadows="soft"
+          shadows
           dpr={[1, 1.6]}
           camera={{ fov: 38, near: 0.12, far: 48, position: [-2.3, 1.8, 6] }}
           gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
