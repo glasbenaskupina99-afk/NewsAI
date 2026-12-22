@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>Modra kuverta</title>
+<meta name="claude:search" content="Slovenski pripomoček za pravice in roke. Pokaže, kaj vam pripada (regres, zimski regres, otroški dodatek, štipendija, varstveni dodatek, subvencija najemnine), koliko in do kdaj. Izračuna zadnji dan za pritožbo po prejeti uradni pošti in pripravi dopis.">
+<meta name="description" content="Kaj vam v Sloveniji pripada, koliko in do kdaj. Izračun rokov po prejeti uradni pošti in pripravljeni dopisi. Brez prijave, podatki ostanejo v vašem brskalniku.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:title" content="Modra kuverta, ki se je boste razveselili">
+<meta property="og:description" content="Kaj vam pripada, koliko in do kdaj. Brez prijave.">
+<meta property="og:locale" content="sl_SI">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect y='5' width='32' height='23' rx='3' fill='%2386b6f6'/%3E%3Cpath d='M2 8l14 11L30 8' fill='none' stroke='%2313214d' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="preskoci" href="#pravice">Na seznam pravic</a>
+
+<header class="vrh" id="vrh">
+  <nav class="nav" aria-label="Glavna navigacija">
+    <a class="znak" href="#vrh">
+      <svg viewBox="0 0 32 24" width="32" height="24" aria-hidden="true"><rect width="32" height="24" rx="2.5" fill="#86b6f6"/><path d="M2 3l14 11L30 3" fill="none" stroke="#13214d" stroke-width="2.6"/></svg>
+      Modra kuverta
+    </a>
+    <details class="meni" id="meni">
+      <summary>Meni</summary>
+      <ul>
+        <li><a href="#pravice">Kaj mi pripada</a></li>
+        <li><a href="#posta">Prišla je pošta</a></li>
+        <li><a href="#dogodki">Zgodilo se je</a></li>
+        <li><a href="#dopisi">Dopisi</a></li>
+        <li><a href="#koledar">Koledar</a></li>
+      </ul>
+    </details>
+  </nav>
+
+  <div class="uvod">
+    <div class="uvod-besedilo">
+      <h1>Modra kuverta, ki se je boste razveselili</h1>
+      <p class="uvod-p">V njej piše, kaj vam v Sloveniji pripada, koliko in do kdaj. Brez prijave. Vaši odgovori ne zapustijo brskalnika.</p>
+      <fieldset class="primeri" id="primeri"><legend>Odprite primer</legend><div class="izbire" id="primeri-seznam"></div></fieldset>
+      <p class="uvod-gumbi">
+        <a class="gumb" href="#pravice">Vnesite svoje podatke</a>
+        <a class="povezava" href="#posta">Dobili ste pravo modro kuverto?</a>
+      </p>
+    </div>
+
+    <div class="kuverta" id="kuverta">
+      <svg class="k-zavihek" viewBox="0 0 560 190" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <pattern id="podloga" width="28" height="14" patternUnits="userSpaceOnUse">
+            <path d="M0 3.5q7-7 14 0t14 0M0 10.5q7 7 14 0t14 0" fill="none" stroke="#13214d" stroke-width="1.5" opacity=".5"/>
+          </pattern>
+        </defs>
+        <path d="M0 190L72 14Q78 0 94 0H466Q482 0 488 14L560 190Z" fill="#5e97e8"/>
+        <path d="M22 190L90 22Q94 12 104 12H456Q466 12 470 22L538 190Z" fill="url(#podloga)"/>
+      </svg>
+      <article class="pismo" id="pismo" aria-label="Povzetek izbranega primera">
+        <p class="pismo-uvod" id="pismo-uvod"></p>
+        <p class="pismo-vsota" id="pismo-vsota"></p>
+        <ul class="pismo-seznam" id="pismo-seznam"></ul>
+        <p class="pismo-vec"><a href="#pravice" id="pismo-vec"></a></p>
+      </article>
+      <div class="k-spredaj" aria-hidden="true">
+        <p class="k-posiljatelj">Pošilja:<br>vse, kar vam pripada</p>
+        <div class="k-znamka"><div class="znamka-list">
+          <svg viewBox="0 0 60 66"><path d="M30 47C27 56 8 57 5 40 3 25 21 18 30 3 39 18 57 25 55 40 52 57 33 56 30 47Z" fill="#ffcf26" stroke="#13214d" stroke-width="2.4" stroke-linejoin="round"/><path d="M34 65Q30 57 30 47V17M30 45L14 41M30 45L46 41M30 36L17 29M30 36L43 29M30 27L23 22M30 27L37 22" fill="none" stroke="#13214d" stroke-width="1.9" stroke-linecap="round"/></svg>
+        </div></div>
+        <svg class="k-zig" viewBox="0 0 190 100" id="zig"></svg>
+        <address class="k-naslov" id="k-naslov"></address>
+        <p class="k-priporoceno">Priporočeno</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="odsek" id="pravice" aria-labelledby="h-pravice">
+    <div class="sirina">
+      <div class="glava">
+        <h2 id="h-pravice">Kaj mi pripada</h2>
+        <p>Odgovorite, kolikor želite. Seznam se sproti prilagaja, vsak znesek pa ima vir.</p>
+      </div>
+      <div class="dvodelno">
+        <form class="obrazec" id="obrazec" autocomplete="off"></form>
+        <div class="izid">
+          <div class="vsota" id="vsota" role="status"></div>
+          <ol class="pravice" id="seznam"></ol>
+          <div class="deli" id="deli"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="odsek posta" id="posta" aria-labelledby="h-posta">
+    <div class="sirina">
+      <div class="glava">
+        <h2 id="h-posta">Prišla je uradna pošta. Koliko časa imam?</h2>
+        <p>Rok teče tudi, če kuverte ne prevzamete. Povejte, kaj ste dobili, in izračunamo zadnji dan.</p>
+      </div>
+      <div class="dvodelno obrnjeno">
+        <form class="obrazec" id="posta-obrazec" autocomplete="off"></form>
+        <div class="rok-izid" id="rok-izid" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="odsek" id="dogodki" aria-labelledby="h-dogodki">
+    <div class="sirina">
+      <div class="glava">
+        <h2 id="h-dogodki">Zgodilo se je. Kaj zdaj uredim najprej?</h2>
+        <p>Pet dogodkov, pri katerih zamujen rok največ stane. Vpišite datum in dobite svoj vrstni red.</p>
+      </div>
+      <fieldset class="brez-okvira"><legend class="skrito">Dogodek</legend><div class="izbire" id="dogodki-izbire"></div></fieldset>
+      <div class="polje ozko" id="dogodek-datum"></div>
+      <ol class="koraki" id="dogodki-koraki"></ol>
+    </div>
+  </section>
+
+  <section class="odsek dopisi" id="dopisi" aria-labelledby="h-dopisi">
+    <div class="sirina">
+      <div class="glava">
+        <h2 id="h-dopisi">Dopis, ki ga samo še podpišete</h2>
+        <p>Izpolnite polja, kopirajte besedilo v e-pošto ali dokument. Imen in naslovov ne shranimo niti v brskalniku.</p>
+      </div>
+      <div class="dvodelno">
+        <form class="obrazec" id="dopis-obrazec" autocomplete="off"></form>
+        <div class="dopis-ovoj">
+          <div class="dopis" id="dopis" tabindex="0" role="region" aria-label="Predogled dopisa"></div>
+          <div class="gumbi" id="dopis-gumbi"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="odsek koledar" id="koledar" aria-labelledby="h-koledar">
+    <div class="sirina">
+      <div class="glava">
+        <h2 id="h-koledar">Roki za vse, nalepljeni po vrsti</h2>
+        <p>Dotaknite se znamke in rok shranite v Google Koledar.</p>
+      </div>
+      <ul class="znamke" id="znamke"></ul>
+    </div>
+  </section>
+</main>
+
+<footer class="noga" id="viri">
+  <div class="sirina noga-mreza">
+    <div>
+      <h2>Kaj je ta stran in kaj ni</h2>
+      <p>Neodvisen pripomoček. Ni državna stran in ni povezan z nobenim uradom ali pošto.</p>
+      <p>Zneski so ocene iz vaših odgovorov in javno objavljenih lestvic. O pravici vedno odloči pristojni organ. Pri rokih velja pravni pouk na koncu vašega pisma, tudi če se razlikuje od našega izračuna.</p>
+      <p>To ni pravno svetovanje. Pri tožbi, izvršbi ali odpovedi se posvetujte s pravnikom ali vprašajte za brezplačno pravno pomoč.</p>
+    </div>
+    <div>
+      <h2>Vaši podatki</h2>
+      <p>Stran nima strežnika, piškotkov ali štetja obiskov. Odgovori se shranijo samo v tem brskalniku.</p>
+      <p><button type="button" class="gumb svetel" id="izbrisi">Izbriši moje odgovore</button></p>
+      <p id="izbrisi-stanje" role="status"></p>
+    </div>
+    <details class="viri">
+      <summary>Viri <span id="preverjeno"></span></summary>
+      <ul id="viri-seznam"></ul>
+    </details>
+  </div>
+</footer>
+<noscript><p class="noscript">Za izračune potrebujete vključen JavaScript.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
