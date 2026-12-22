@@ -10,13 +10,14 @@ import * as THREE from "three";
  */
 const BONES = [
   "pelvis", "spine", "chest", "neck", "head", "thighN", "calfN", "footN", "thighF", "calfF", "footF",
-  "armN", "foreN", "handN", "hair1", "hair2", "skirtF", "skirtB",
+  "armN", "foreN", "handN", "hair1", "hair2", "skirtF", "skirtB", "armF", "foreF", "handF",
 ] as const;
 type Bone = (typeof BONES)[number];
 const PARENT: Record<Bone, Bone | null> = {
   pelvis: null, spine: "pelvis", chest: "spine", neck: "chest", head: "neck",
   thighN: "pelvis", calfN: "thighN", footN: "calfN", thighF: "pelvis", calfF: "thighF", footF: "calfF",
   armN: "chest", foreN: "armN", handN: "foreN", hair1: "head", hair2: "hair1", skirtF: "pelvis", skirtB: "pelvis",
+  armF: "chest", foreF: "armF", handF: "foreF",
 };
 
 export interface MaidInput {
@@ -153,6 +154,12 @@ export class MaidRig {
     q.foreN.copy(rot(X, -lift * 0.55 + armSwing * 1.3 - lower * 0.6)).premultiply(rot(Y, sweep * 0.2));
     q.handN.copy(rot(X, -lift * 0.3 + armSwing)).premultiply(rot(Y, sweep * 0.3)).premultiply(rot(Z, Math.cos(t * 5.2) * 0.14 * i.dust));
     if (i.bow > 0) for (const b of ["armN", "foreN", "handN"] as const) q[b].premultiply(rot(X, bowA * 0.7));
+
+    // ---- free arm hangs from the shoulder and swings against the legs
+    const free = Math.sin(a) * 0.42 * w - bowA * 0.25;
+    q.armF.copy(rot(X, free * 0.8 - 0.06 + breathe)).premultiply(rot(Z, up * 0.06));
+    q.foreF.copy(rot(X, free - 0.12 * w - i.kneel * 0.5)).premultiply(rot(Z, up * 0.03));
+    q.handF.copy(rot(X, free * 1.1 - 0.08 * w - i.kneel * 0.4));
 
     // ---- hair and skirt lag behind on springs
     this.spring(this.hair, w * 0.1 + Math.sin(a * 2) * 0.05 * w - bowA * 0.2, -i.turn * 0.05 + Math.sin(a) * 0.06 * w, 60, 7, dt);

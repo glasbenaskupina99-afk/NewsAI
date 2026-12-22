@@ -1,80 +1,49 @@
-import numpy as np,cv2
+# atlas: photo (0..1040) | clean, sharp material tiles (1040..3120) - nothing is projected through the body any more
+import os,numpy as np,cv2,json
 from PIL import Image
-from scipy.ndimage import distance_transform_edt as edt,gaussian_filter as gf,map_coordinates
-import os; S=os.environ['MAID_WORK']; X0,Y0,W,H=0,400,1040,1920
-rs=np.random.RandomState(3)
-im=np.array(Image.open(S+'/tsr_in/maid.jpg').convert('RGB'))[Y0:Y0+H,X0:X0+W].astype(np.float32)
-a=np.array(Image.open(S+'/mask_b.png'))[Y0:Y0+H,X0:X0+W].astype(np.float32)/255
-def bleed(img,mask):
-    _,i=edt(~mask,return_indices=True); o=img[i[0],i[1]]; b=np.dstack([gf(o[...,c],2.5) for c in range(3)]); return np.where(mask[...,None],img,b)
+from scipy.ndimage import distance_transform_edt as edt,gaussian_filter as gf,gaussian_filter1d as g1
+S=os.environ['MAID_WORK']; X0,Y0,W,H=0,400,1040,1920
+im=np.array(Image.open(S+'/tsr_in/maid.jpg').convert('RGB'))[Y0:Y0+H,X0:X0+W].astype(np.float32); a=np.array(Image.open(S+'/mask_b.png'))[Y0:Y0+H,X0:X0+W].astype(np.float32)/255
 core=cv2.erode((a>.93).astype(np.uint8),np.ones((3,3),np.uint8),iterations=2)>0
-front=bleed(im,core)
-yy,xx=np.mgrid[0:H,0:W].astype(np.float32); X=xx+X0; Y=yy+Y0
-def poly(pts,soft=2.5):
-    m=np.zeros((H,W),np.uint8); cv2.fillPoly(m,[np.int32([[x-X0,y-Y0] for x,y in pts])],255); return gf(m.astype(np.float32)/255,soft)[...,None]
-def line(pts,wd,soft=1.2):
-    m=np.zeros((H,W),np.uint8); cv2.polylines(m,[np.int32([[x-X0,y-Y0] for x,y in pts])],False,255,wd,cv2.LINE_AA); return gf(m.astype(np.float32)/255,soft)[...,None]
-def noise(sx,sy,seed):
-    n=np.random.RandomState(seed).randn(H,W); n=gf(n,(sy,sx)); return n/n.std()
-# ---- materials
-zb=np.load(S+'/z-1.npy'); valid=zb>-9000; zbf=np.where(valid,zb,0); 
-nb=cv2.GaussianBlur(zbf,(0,0),4); gx=cv2.Sobel(nb,cv2.CV_32F,1,0)/8; gy=cv2.Sobel(nb,cv2.CV_32F,0,1)/8
-nz=1/np.sqrt(1+gx**2+gy**2); shade=np.clip(.62+.5*nz+.10*np.clip(gy,-1.5,1.5),.45,1.15)[...,None]   # soft light from above
-hp=(zbf-cv2.GaussianBlur(zbf,(0,0),9)); fold=np.clip(1-hp*.05,.7,1.45)[...,None]
-cloth=(np.array([25,24,26],np.float32)+noise(6,60,1)[...,None]*2.2+noise(1,1,2)[...,None]*1.6)*fold*shade*1.1
-white=(np.array([206,200,198],np.float32)+noise(5,16,4)[...,None]*13+noise(1,1,5)[...,None]*2)*shade
-skin0=np.median(im[1085-Y0:1125-Y0,620:700].reshape(-1,3),0); print('skin',skin0)
-skin=(skin0+noise(14,14,6)[...,None]*3+noise(1.2,1.2,7)[...,None]*2.2)*np.clip(shade*1.02,.5,1.1)
-# hair colour ramp by height measured from the photo
-hy=[(455,(455,520)),(520,(395,420)),(600,(355,400)),(680,(330,400)),(740,(315,400)),(850,(255,268)),(960,(240,250))]
-ramp=np.array([np.median(im[y-Y0-8:y-Y0+8,x0:x1].reshape(-1,3),0) for y,(x0,x1) in hy]); print('hair',ramp.round())
-ramp[0]=(58,43,32); ramp[1]=(70,52,38)
-base=np.stack([np.interp(Y,[h[0] for h in hy],gf(ramp[:,c],.8)) for c in range(3)],-1)
-# strands follow lines from the crown down to the tips
-t=np.clip((Y-430)/600,0,1); cx=np.interp(Y,[400,520,740,900,1050],[530,515,450,330,285]); hw=np.interp(Y,[400,470,560,740,900,1050],[60,115,130,150,75,60]); u=(X-cx)/hw
-def strands(f,seed,vs):
-    n=np.random.RandomState(seed).randn(256,2048); n=gf(n,(vs,1.0),mode='wrap'); n/=n.std()
-    return map_coordinates(n,[(Y*.12)%255,((u+3+.05*np.sin(Y/90+u*4))*f)%2047],order=1,mode='wrap')
-st=strands(170,11,5)*.07+strands(70,12,7)*.09+strands(22,13,9)*.10
-hair=base*np.clip(1+st,.45,1.7)[...,None]*np.clip(shade*1.05,.5,1.12); hair+=np.clip(st-.12,0,1)[...,None]*np.array([95,70,42])
-sheen=np.exp(-((Y-505-30*np.abs(u))/28)**2)*.22; hair*=(1+sheen*(1+st*2))[...,None]
-def comp(b,m,c): return b*(1-m)+c*m
-back=front.copy()
-# legs/shoes: the photo itself continues around; shorts under the skirt for modesty
-back=comp(back,poly([(0,1330),(520,1330),(520,1500),(390,1543),(300,1530),(200,1510),(100,1462),(40,1415),(0,1400)],3),cloth*.8)
-# torso + sleeve
-back=comp(back,poly([(230,770),(660,735),(660,1030),(600,1140),(450,1190),(230,1110)]),cloth)
-# skirt
-hem=[(0,1352),(60,1358),(120,1360),(200,1366),(280,1386),(345,1402),(400,1428),(450,1452),(505,1484)]
-back=comp(back,poly([(250,1060),(470,1130),(520,1300)]+[(x,y) for x,y in hem[::-1]]+[(0,1330)],1.5),cloth)
-ruf=poly(hem+[(x,y-40-3*np.sin(x*.35)) for x,y in hem[::-1]],1.); pleat=.86+.16*np.sin(X*.42+2.2*np.sin(X*.09))
-back=comp(back,ruf,white*pleat[...,None])
-back=comp(back,line([(x,y-41) for x,y in hem],3),white*.62)
-# waistband + ribbon tails
-back=comp(back,poly([(225,1085),(360,1105),(470,1140),(462,1200),(350,1158),(235,1135)],1.2),white)
-back=comp(back,poly([(262,1140),(300,1145),(268,1330),(222,1322)],1.2),white*.95)
-back=comp(back,poly([(306,1150),(340,1155),(352,1345),(306,1352)],1.2),white*.95)
-# far arm
-back=comp(back,poly([(425,872),(545,966),(480,1040),(372,1116),(228,1112),(228,1040),(338,1036),(382,975)],1.5),skin)
-back=comp(back,poly([(140,1040),(232,1040),(236,1116),(140,1116)],1.5),white)
-lace_src=np.array(Image.fromarray(im[1625-Y0:1700-Y0,165:295].astype(np.uint8)))
-L=cv2.warpPerspective(lace_src.astype(np.float32),cv2.getPerspectiveTransform(np.float32([[0,0],[130,0],[130,75],[0,75]]),np.float32([[425-X0,832-Y0],[566-X0,935-Y0],[546-X0,978-Y0],[405-X0,877-Y0]])),(W,H))
-back=comp(back,poly([(425,834),(564,936),(546,976),(407,876)],1.),L)
-# shoulder ruffles
-wav=lambda pts:[(x+3*np.sin(i*1.9),y+4*np.cos(i*2.3)) for i,(x,y) in enumerate(pts)]
-r1=np.array([(322,815),(360,802),(400,786),(440,772),(500,758),(560,752),(610,752)],float)
-back=comp(back,line(r1,30),white*(.86+.16*np.sin(X*.5))[...,None])
-back=comp(back,poly([(612,745),(660,745),(660,1012),(604,1012),(600,950),(622,900),(622,820)]),white*(.86+.16*np.sin(Y*.4))[...,None])
-# hair last, over shoulders
-hm=poly([(395,400),(680,400),(660,700),(632,752),(560,738),(500,746),(440,764),(385,790),(338,812),(330,900),(334,1036),(300,1050),(200,1050),(200,850),(290,700),(380,500)],3)
-edge=np.clip((st+.1)*3,0,1)
-back=comp(back,hm,hair)
-rim=(1-np.clip((edt(a>.5)-9)/6,0,1))*((Y<575)&(X<625)&(X>395)); back=comp(back,gf(rim.astype(np.float32),1)[...,None]*.9,front)
-back=np.where((X>780)[...,None],front,back)
-# ---- hidden-front layer: what the arm/hair cover in the photo
-hid=front.copy()
-hid=comp(hid,poly([(225,760),(420,800),(500,960),(560,1010),(640,1060),(820,1040),(820,1140),(560,1190),(470,1140),(250,1060)],4),np.clip(cloth*1.15,0,60))
-hid=comp(hid,poly([(120,1700),(460,1700),(420,1840),(320,2060),(480,2310),(60,2310),(120,2050)],3),front*.0+np.array([17,15,16])+noise(1,1,8)[...,None]*1.5)
-hid=comp(hid,poly([(0,1330),(520,1330),(520,1490),(0,1430)],4),cloth*.7)
-atlas=np.clip(np.hstack([front,back,hid]),0,255).astype(np.uint8)
-Image.fromarray(atlas).save(S+'/atlas.jpg',quality=90,subsampling=0); Image.fromarray(atlas).resize((1560,960),Image.LANCZOS).save(S+'/atlas_s.jpg')
+_,i=edt(~core,return_indices=True); o=im[i[0],i[1]]; b=np.dstack([gf(o[...,c],2.5) for c in range(3)]); front=np.where(core[...,None],im,b)
+A=np.zeros((H,3*W,3),np.float32); A[:,:W]=front
+rs=np.random.RandomState(1); R={}
+def n2(h,w,sy,sx,seed): n=gf(np.random.RandomState(seed).randn(h,w),(sy,sx),mode='wrap'); return n/n.std()
+def put(name,x,y,t): h,w=t.shape[:2]; A[y:y+h,x:x+w]=t; R[name]=[x,y,w,h]
+# --- hair 640 x 700 : individual strands, straight, dark root -> golden tips (colours measured on the photo)
+h,w=700,640; yy,xx=np.mgrid[0:h,0:w].astype(np.float32)
+ys=[0,130,260,340,460,600,700]; cols=np.array([[62,46,34],[74,55,40],[84,62,45],[92,69,50],[126,98,72],[146,115,84],[158,126,93]],float)
+base=np.stack([np.interp(yy[:,0],ys,cols[:,c]) for c in range(3)],-1)[:,None]*np.ones((1,w,1))
+def lines(w,s,seed): n=g1(np.random.RandomState(seed).randn(w),s,mode='wrap'); return n/n.std()
+st=np.zeros((h,w))
+for s,amp,wob,sd in((.7,.105,1.5,1),(1.6,.10,3,2),(4.5,.10,6,3),(13,.09,9,4)):
+    L=lines(w,s,sd); off=wob*gf(np.random.RandomState(sd+9).randn(h,w),(90,30),mode='wrap')/ .0075 *.01
+    xi=(xx+np.clip(off,-14,14))%w; x0=np.floor(xi).astype(int); fr=xi-x0; st+=.72*amp*((1-fr)*L[x0%w]+fr*L[(x0+1)%w])
+fade=np.clip(.75+.25*n2(h,w,60,1.2,20),.4,1.2); hair=base*np.clip(1+st*fade,.5,1.75)[...,None]; hair+=np.clip(st-.16,0,1)[...,None]*np.array([60,46,29]); put('hair',1040,0,hair)
+# --- black cotton 400x400
+h=w=400; tw=.5*np.sin((np.mgrid[0:h,0:w][0]+np.mgrid[0:h,0:w][1])*np.pi/2); put('cloth',1700,0,np.array([24,23,25.])+(tw*1.6+n2(h,w,1,1,30)*1.3+n2(h,w,24,8,31)*1.3)[...,None])
+# --- skin 400x400
+sk=np.median(im[1085-Y0:1125-Y0,620:700].reshape(-1,3),0); put('skin',2120,0,sk*.90*np.array([1.02,.98,.95])+(n2(h,w,40,40,32)*2.2+n2(h,w,1.3,1.3,33)*1.8)[...,None]*np.array([1,.95,.9]))
+# --- white gathered ruffle 400x100 (u along, v 0=seam)
+h,w=100,400; yy,xx=np.mgrid[0:h,0:w].astype(np.float32); ph=2*np.pi*xx/w*16+1.1*np.sin(2*np.pi*xx/w*3); g=.5+.5*np.sin(ph); t=np.array([222,217,216.])*(.80+.20*g*(1-.35*yy/h)[...]+.03*np.sin(ph*2))[...,None]; t*=(1-.22*np.exp(-yy/5))[...,None]; t+=n2(h,w,1,1,34)[...,None]*1.2; put('ruffle',2540,0,t)
+put('white',2540,110,np.array([214,209,208.])+(n2(200,400,1,1,35)*1.4+n2(200,400,30,30,36)*3)[...,None])
+# --- lace taken from the photo stocking top, made seamless by mirroring
+def lace(x0,x1,ytl,ytr,hh): 
+    src=np.float32([[x0,ytl-Y0],[x1,ytr-Y0],[x1,ytr-Y0+hh],[x0,ytl-Y0+hh]]); w=x1-x0; return cv2.warpPerspective(im,cv2.getPerspectiveTransform(src,np.float32([[0,0],[w,0],[w,hh],[0,hh]])),(w,hh))
+ln=lace(172,288,1636,1629,76); lum=ln.mean(-1); prof=gf(lum,(30,14)); ln=np.clip(ln*(np.clip(158/np.maximum(prof,60),.8,1.7))[...,None],0,235); lt=np.hstack([ln,ln[:,::-1]]); lt=np.hstack([lt,lt]); 
+# --- legs: v = height measured from the lace top; 480 wide = once round
+def leg(dark):
+    h,w=1000,464; t=np.zeros((h,w,3)); y=np.arange(h)-400.   # row 400 = lace top
+    sl_=np.median(im[1545-Y0:1600-Y0,180:270].reshape(-1,3),0); t[:]=sl_*1.02*(1+n2(h,w,40,40,40)[...,None]*.012+n2(h,w,1.3,1.3,41)[...,None]*.012); th=np.mgrid[0:h,0:w][1]/w*2*np.pi
+    t[:230]=np.array([22,21,23]); ls=np.array([19,16,16.]); knee=np.exp(-((y-120)/60)**2)
+    blk=ls+(n2(h,w,.8,.8,42)*.9)[...,None]+(knee[:,None,None]*np.array([10,6,5])); m=(y>66)[:,None,None]; t=np.where(m,blk,t)
+    l=lt[:,:w]; al=np.clip((np.arange(76)-3)/7.,0,1)[:,None,None]; 
+    un=np.where((np.arange(76)>38)[:,None,None],1,1); t[400:476]=l*al+t[400:476]*(1-al); return t
+put('legN',1040,720,leg(0)); 
+# --- skirt: once round (v 0 waist seam .. 1 hem)
+h,w=440,1040; yy,xx=np.mgrid[0:h,0:w].astype(np.float32); u=xx/w*2*np.pi; ple=np.sin(u*17+1.2*np.sin(u*3)); f=(yy/h)
+sk_=np.array([24,23,25.])*(1+(.32*ple+.13*np.sin(u*37+2))*np.clip(.25+f,0,1))[...,None]+(n2(h,w,1,1,50)*1.2)[...,None]
+hm=(np.arange(h)>h-50); t=A[0:100,2540:2940]; ru=cv2.resize(np.hstack([t,t,t]).astype(np.float32),(w,50),interpolation=cv2.INTER_AREA); sk_[h-50:]=ru; sk_[h-53:h-50]*=.5
+put('skirt',1520,720,sk_)
+put('shoe',2540,330,np.array([22,20,20.])+(n2(200,300,2,2,60)*1.0)[...,None])
+at=np.clip(A,0,255).astype(np.uint8); Image.fromarray(at).save(S+'/atlas.jpg',quality=91,subsampling=0); Image.fromarray(at[:1750,1040:]).resize((1300,1094)).save(S+'/atlas_s.jpg'); json.dump(R,open(S+'/tiles.json','w')); print(R)

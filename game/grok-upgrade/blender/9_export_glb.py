@@ -19,7 +19,7 @@ w=d['w']; o=np.argsort(-w,1)[:,:4]; WW=np.take_along_axis(w,o,1).astype(np.float
 pos={b:J[b] for b in B if b in J}
 pos['hair1']=np.array([345,690,J['head'][2]-120]); pos['hair2']=np.array([285,900,J['head'][2]-170])
 pos['skirtF']=np.array([340,1190,J['pelvis'][2]+60]); pos['skirtB']=np.array([230,1170,J['pelvis'][2]-60])
-par=dict(pelvis=None,spine='pelvis',chest='spine',neck='chest',head='neck',thighN='pelvis',calfN='thighN',footN='calfN',thighF='pelvis',calfF='thighF',footF='calfF',armN='chest',foreN='armN',handN='foreN',hair1='head',hair2='hair1',skirtF='pelvis',skirtB='pelvis')
+par=dict(pelvis=None,spine='pelvis',chest='spine',neck='chest',head='neck',thighN='pelvis',calfN='thighN',footN='calfN',thighF='pelvis',calfF='thighF',footF='calfF',armN='chest',foreN='armN',handN='foreN',hair1='head',hair2='hair1',skirtF='pelvis',skirtB='pelvis',armF='chest',foreF='armF',handF='foreF')
 WP={b:T(pos[b])[0] for b in B}; tips={k:T(J[k])[0].round(5).tolist() for k in ('toeN','toeF','tipN','headtop')}
 nodes=[]
 for b in B:
