@@ -68,7 +68,7 @@ function stejDo(el, cilj) {
   animacija = requestAnimationFrame(korak);
   setTimeout(() => { if (vsotaZdaj === cilj) el.textContent = evri(cilj); }, 900);
 }
-const znesek = (r) => (r.vrednost ? evri(r.vrednost, r.z.letno && r.vrednost > 1000 && r.id !== "regres" ? 0 : r.vrednost % 1 ? 2 : 0) : r.z.besedilo);
+const znesek = (r) => (r.vrednost ? evri(r.vrednost, !r.gotovo || (r.z.letno && r.vrednost > 1000 && r.id !== "regres") ? 0 : r.vrednost % 1 ? 2 : 0) : r.z.besedilo);
 const odprte = (seznam) => seznam.filter((r) => !S.imam[r.id]);
 const sestej = (seznam) => Math.round(seznam.reduce((v, r) => v + r.vrednost, 0));
 
@@ -78,7 +78,7 @@ function narisiKuverto(seznam) {
   stejDo($("pismo-vsota"), sestej(ost));
   const prvi = [...ost.filter((r) => r.nujno && r.vrednost), ...ost.filter((r) => !(r.nujno && r.vrednost)).sort((a, b) => b.vrednost - a.vrednost)].slice(0, 3);
   $("pismo-seznam").innerHTML = prvi.map((r) =>
-    `<li class="${r.nujno ? "nujno" : ""}"><span>${varno(r.ime)}<small>${r.rok.datum ? (r.dni < 0 ? "rok je bil " : "rok ") + kratko(r.rok.datum) : varno(r.z.letno ? "na leto" : "")}</small></span><b>${varno(znesek(r))}</b></li>`).join("");
+    `<li class="${r.nujno ? "nujno" : ""}"><span>${varno(r.ime)}<small>${r.rok.datum ? (r.samodejno ? "izplačilo " : r.dni < 0 ? "rok je bil " : "rok ") + kratko(r.rok.datum) : varno(r.z.letno ? "na leto" : "")}</small></span><b>${varno(znesek(r))}</b></li>`).join("");
   const vec = ost.length - prvi.length;
   $("pismo-vec").textContent = vec > 0 ? `in še ${vec} ${oblika(vec, "pravica", "pravici", "pravice", "pravic")}` : "Poglejte podrobnosti";
   $("k-naslov").innerHTML = `${varno(primer ? primer[1] : "Vaše gospodinjstvo")}<br>${p.osebe} ${oblika(p.osebe, "oseba", "osebi", "osebe", "oseb")}, ${evri(p.neto)} neto<br>Slovenija`;
@@ -135,7 +135,7 @@ function prilagodi() { // odvisna polja
 function vrstica(r) {
   const imam = !!S.imam[r.id];
   const rok = r.rok.datum
-    ? `${r.dni < 0 ? "Rok je bil" : "Rok:"} ${datum(r.rok.datum)}, ${cezDni(r.dni)}. ${r.rok.opis || ""}` : r.rok.opis;
+    ? `${r.samodejno ? "Izplačilo:" : r.dni < 0 ? "Rok je bil" : "Rok:"} ${datum(r.rok.datum)}, ${cezDni(r.dni)}. ${r.rok.opis || ""}` : r.rok.opis;
   return `<li class="pravica${r.nujno ? " nujno" : ""}${imam ? " imam" : ""}" id="p-${r.id}">
     <div class="p-vrh"><h3>${varno(r.ime)}</h3><p class="p-znesek">${varno(znesek(r))}</p><p class="p-opis">${varno(r.z.opis)}</p></div>
     <p class="p-povzetek">${varno(r.povzetek)}</p>

@@ -189,3 +189,6 @@ export function prihranekOlajsave(netoMesecno, olajsava) {
   for (let i = 0; i < 60; i++) { const s = (a + b) / 2; if (s - dohodnina(s - SPLOSNA) < neto) a = s; else b = s; }
   return dohodnina(a - SPLOSNA) - dohodnina(a - SPLOSNA - olajsava);
 }
+
+/** Letni dodatek upokojencem 2026 glede na višino pokojnine (ZPIZ). */
+export const letniDodatek = (pokojnina) => (pokojnina <= 710 ? 470 : pokojnina <= 850 ? 330 : pokojnina <= 1010 ? 270 : pokojnina <= 1210 ? 220 : 160);

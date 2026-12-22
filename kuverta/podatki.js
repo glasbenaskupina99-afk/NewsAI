@@ -41,9 +41,14 @@ const V = {
   napoved: { ime: "gov.si: Vložitev napovedi za odmero dohodnine", url: GOV + "/novice/2026-06-30-vlozitev-napovedi-za-odmero-dohodnine-za-leto-2025/" },
   prebivalisce: { ime: "gov.si: Prebivališče", url: GOV + "/teme/prebivalisce/" },
   pogrebnina: { ime: "gov.si: Vloga za pogrebnino in posmrtnino (pdf)", url: GOV + "/assets/ministrstva/MDDSZ/vloge/obrazci/Vloga-za-pogrebnino-in-posmrtnino.pdf" },
-  zp1: { ime: "Zakon o prekrških, 57. in 57.c člen", url: "https://zakonodaja.com/zakon/zp-1/57c-clen-placilo-izrecene-globe-in-stroskov-postopka" },
-  sodisca: { ime: "e-Pravosodje: Procesni roki v Sloveniji", url: "https://e-justice.europa.eu/topics/court-procedures/civil-cases/time-limits-procedures/si_sl" },
-  zutd: { ime: "Zavod za zaposlovanje", url: "https://www.ess.gov.si/" },
+  zp1: { ime: "PISRS: Zakon o prekrških, 57.c in 60. člen", url: "https://pisrs.si/pregledPredpisa?id=ZAKO2537" },
+  zpp: { ime: "PISRS: Zakon o pravdnem postopku", url: "https://pisrs.si/pregledPredpisa?id=ZAKO1212" },
+  ziz: { ime: "PISRS: Zakon o izvršbi in zavarovanju", url: "https://pisrs.si/pregledPredpisa?id=ZAKO1008" },
+  zutd: { ime: "Zavod za zaposlovanje: Denarno nadomestilo", url: "https://www.ess.gov.si/iskalci-zaposlitve/koraki-ob-izgubi-zaposlitve/denarno-nadomestilo/" },
+  zutdPrijava: { ime: "Zavod za zaposlovanje: Prijava v evidenco", url: "https://www.ess.gov.si/iskalci-zaposlitve/koraki-ob-izgubi-zaposlitve/prijava-v-evidenco/" },
+  fursPritozba: { ime: "FURS: Pritožba", url: "https://www.fu.gov.si/poslovni_dogodki_podjetja/pritozba/" },
+  letniDodatek: { ime: "ZPIZ: Letni dodatek 2026", url: "https://www.zpiz.si/cms/?ids=content2019&inf=1199" },
+  zpizVdovska: { ime: "ZPIZ: Od kdaj se pokojnina izplačuje", url: "https://www.zpiz.si/cms/?ids=content2019&inf=1208" },
 };
 export const VIRI = V;
 
@@ -256,6 +261,12 @@ export const PRAVICE = [
     podrobno: ["Stanovanje, v katerem živite, se pri premoženju ne šteje."], koraki: ["Vloga na okrožnem sodišču po stalnem prebivališču."], vir: V.bpp,
   },
   {
+    id: "letni-dodatek", ime: "Letni dodatek k pokojnini", pogoj: (p) => p.pokoj, gotovo: true, samodejno: true,
+    znesek: (p) => ({ letno: L.letniDodatek(p.neto / p.odrasli), opis: "»regres« za upokojence, znesek iz leta 2026" }), rok: letni("06-30"),
+    povzetek: "Izplačan je skupaj z junijsko pokojnino, od 160 do 470 evrov glede na njeno višino. Vloge ni.",
+    podrobno: ["Kdor ima pokojnino do 710 evrov, dobi 470 evrov, nad 1.210 evrov pa 160.", "Če prejemate še tujo pokojnino, morate ZPIZ do 30. aprila sporočiti njeno višino."], koraki: ["Preverite bančni izpisek z dne 30. junija."], vir: V.letniDodatek,
+  },
+  {
     id: "zimski-dodatek", ime: "Zimski dodatek k pokojnini", pogoj: (p) => p.pokoj, gotovo: true, samodejno: true,
     znesek: () => ({ letno: Z.zimskiUpokojenci, opis: "bruto, izplačan skupaj z novembrsko pokojnino" }), rok: letni("11-30"),
     povzetek: "Vloge ni. Preverite le, ali je prispel.", podrobno: ["Pripada prejemnikom pokojnin in nadomestil, ki so upravičeni do letnega dodatka."], koraki: ["Preverite bančni izpisek z dne 30. novembra 2026."], vir: V.zimskiUp,
@@ -282,7 +293,7 @@ export const PRAVICE = [
   {
     id: "rtv", ime: "Oprostitev RTV-prispevka", pogoj: (p) => p.invalidnost || p.vd > 0 || (p.dsp > 15 && !p.sola),
     znesek: () => ({ besedilo: "Brez položnice", opis: "za prejemnike socialne pomoči ali varstvenega dodatka in invalide s 100 % okvaro" }), rok: kadarkoli("Ni samodejna, zahtevati jo morate."),
-    povzetek: "Upravičeni ste šele, ko imate odločbo o socialni pomoči, varstvenem dodatku ali 100-odstotni telesni okvari.", podrobno: ["Oprostitev uveljavljate pri RTV Slovenija."], koraki: ["Službi za obračun RTV-prispevka pošljite vlogo in odločbo."], vir: V.rtv,
+    povzetek: "Upravičeni ste šele, ko imate odločbo o socialni pomoči, varstvenem dodatku ali 100-odstotni telesni okvari.", podrobno: ["Prispevek je približno 14 evrov na mesec.", "Oproščeni so tudi gluhi in invalidi z nižjo okvaro, ki prejemajo dodatek za pomoč in postrežbo.", "Nizka pokojnina ali starost sami nista dovolj."], koraki: ["RTV Slovenija pošljite vlogo in pravnomočno odločbo.", "Po vsaki novi odločbi centra vlogo oddajte znova."], vir: V.rtv,
   },
   {
     id: "potni", ime: "Povračilo poti k zdravniku", pogoj: (p) => p.zdravnik,
@@ -299,7 +310,7 @@ export const PRAVICE = [
     id: "nusz", ime: "Pet let brez nadomestila za stavbno zemljišče", pogoj: (p) => p.novo,
     znesek: () => ({ besedilo: "5 let", opis: "brez položnice za NUSZ, znesek je odvisen od občine" }), rok: kadarkoli("Čim prej. Pet let teče od vselitve."),
     povzetek: "Za kupce novih stanovanj in graditelje družinskih hiš. Občina vas nanj redko opozori.",
-    podrobno: ["Velja za novo stanovanje ali novo, dozidano oziroma nadzidano hišo.", "Pogosto obrazca ni, zadošča dopis."], koraki: ["Na občino pošljite vlogo.", "Priložite pogodbo in potrdilo o prijavi prebivališča."], vir: V.nusz, dopis: "nusz",
+    podrobno: ["Velja za novo stanovanje ali novo, dozidano oziroma nadzidano hišo.", "Pogosto obrazca ni, zadošča dopis.", "Če je stanovanje večje od 160 m², so prvi lastniki deset let oproščeni še davka od premoženja. To vlogo oddate na FURS do 31. januarja."], koraki: ["Na občino pošljite vlogo.", "Priložite pogodbo in potrdilo o prijavi prebivališča."], vir: V.nusz, dopis: "nusz",
   },
   {
     id: "let", ime: "Odškodnina za zamujen let", pogoj: (p) => p.let,
@@ -323,19 +334,19 @@ export function najdi(profil, t) {
     const z = r.znesek(p), rok = r.rok(t);
     const dni = rok.datum ? L.razlika(t, rok.datum) : null;
     return { ...r, z, rok, dni, vrednost: z.letno || z.enkrat || 0, nujno: dni !== null && dni <= 60 };
-  }).sort((a, b) => (b.nujno - a.nujno) || (a.nujno ? a.dni - b.dni : b.vrednost - a.vrednost));
+  }).filter((r) => r.vrednost > 0 || r.z.besedilo).sort((a, b) => (b.nujno - a.nujno) || (a.nujno ? a.dni - b.dni : b.vrednost - a.vrednost));
 }
 
 // ---------- prejeta pošta ----------
 export const POSTA = [
   { id: "upravna", ime: "Odločba urada", kdo: "upravna enota, občina, center za socialno delo", zup: true, dni: 21, dejanje: "pritožbo", rodilnik: "pritožbe", kam: "Pritožbo oddate organu, ki je odločbo izdal. O njej odloča višji organ.", dopis: "pritozba", vir: V.zup, opomba: "Splošni rok je od februarja 2026 daljši: 21 dni namesto 15. Posebni zakoni ga lahko skrajšajo." },
-  { id: "davcna", ime: "Odločba FURS", kdo: "finančna uprava", zup: true, dni: 15, dejanje: "pritožbo", rodilnik: "pritožbe", kam: "Pritožbo oddate finančnemu uradu, najlažje v eDavkih.", dopis: "pritozba", vir: { ime: "FURS: Pritožba", url: "https://www.fu.gov.si/poslovni_dogodki_podjetja/pritozba/" }, opomba: "Pritožba davka praviloma ne ustavi. Znesek morate plačati, razliko dobite nazaj, če uspete." },
+  { id: "davcna", ime: "Odločba FURS", kdo: "finančna uprava", zup: true, dni: 15, dejanje: "pritožbo", rodilnik: "pritožbe", kam: "Pritožbo oddate finančnemu uradu, najlažje v eDavkih.", dopis: "pritozba", vir: V.fursPritozba, opomba: "Pritožba davka praviloma ne ustavi. Znesek morate plačati, razliko dobite nazaj, če uspete." },
   { id: "informativni", ime: "Informativni izračun dohodnine", kdo: "finančna uprava, marca ali maja", odprema: true, dni: 30, dejanje: "ugovor", rodilnik: "ugovora", kam: "Ugovor oddate v eDavkih.", vir: V.dohodnina, opomba: "Če v izračunu manjka dohodek ali olajšava, morate ugovarjati. Molk pomeni, da se strinjate." },
-  { id: "globa", ime: "Plačilni nalog", kdo: "policija, redarstvo, inšpekcija", zup: true, dni: 8, polovica: true, dejanje: "zahtevo za sodno varstvo", rodilnik: "zahteve", kam: "Zahtevo oddate organu, ki je nalog izdal, ne sodišču.", dopis: "sodno", vir: V.zp1, opomba: "Izbirate med dvema potema: polovična globa ali sodno varstvo. Če zahtevate sodno varstvo, polovice praviloma ne morete več plačati." },
-  { id: "izvrsba", ime: "Sklep o izvršbi", kdo: "okrajno sodišče", dni: 8, dejanje: "ugovor", rodilnik: "ugovora", kam: "Ugovor oddate sodišču, ki je sklep izdalo. Biti mora obrazložen.", dopis: "izvrsba", vir: V.sodisca, opomba: "Tudi če dolga ne priznavate, ne čakajte. Brez obrazloženega ugovora se rubež začne." },
-  { id: "tozba", ime: "Tožba", kdo: "sodišče vam jo pošlje v odgovor", dni: 30, pocitnice: true, dejanje: "odgovor na tožbo", rodilnik: "odgovora", kam: "Odgovor oddate sodišču, ki je tožbo poslalo.", vir: V.sodisca, opomba: "Če ne odgovorite, lahko sodišče odloči brez vas. Preverite pravico do brezplačne pravne pomoči." },
-  { id: "sodba", ime: "Sodba", kdo: "okrajno ali okrožno sodišče", dni: 30, pocitnice: true, dejanje: "pritožbo", rodilnik: "pritožbe", kam: "Pritožbo oddate sodišču, ki je sodbo izdalo.", vir: V.sodisca, opomba: "Za nekatere spore veljajo krajši roki, zato preverite pravni pouk." },
-  { id: "odpoved", ime: "Odpoved službe", kdo: "delodajalec", dni: 30, premik: false, fikcija: 8, dejanje: "tožbo", rodilnik: "tožbe", kam: "Tožbo oddate delovnemu sodišču.", vir: V.dopust, opomba: "Ta rok se ne podaljša, niti zaradi sodnih počitnic. Teče od vročitve odpovedi, ne od zadnjega delovnega dne." },
+  { id: "globa", ime: "Plačilni nalog", kdo: "policija, redarstvo, inšpekcija", zup: true, dni: 8, polovica: true, dejanje: "zahtevo za sodno varstvo", rodilnik: "zahteve", kam: "Zahtevo oddate organu, ki je nalog izdal, ne sodišču.", dopis: "sodno", vir: V.zp1, opomba: "Izbirate med dvema potema: polovična globa ali sodno varstvo. Če zahtevate sodno varstvo, polovice praviloma ne morete več plačati. Pri nalogu zaradi parkiranja se pravno sredstvo imenuje ugovor, rok je enak." },
+  { id: "izvrsba", ime: "Sklep o izvršbi", kdo: "okrajno sodišče", dni: 8, dejanje: "ugovor", rodilnik: "ugovora", kam: "Ugovor oddate sodišču, ki je sklep izdalo. Biti mora obrazložen.", dopis: "izvrsba", vir: V.ziz, opomba: "Tudi če dolga ne priznavate, ne čakajte. Brez obrazloženega ugovora se rubež začne." },
+  { id: "tozba", ime: "Tožba", kdo: "sodišče vam jo pošlje v odgovor", dni: 30, pocitnice: true, dejanje: "odgovor na tožbo", rodilnik: "odgovora", kam: "Odgovor oddate sodišču, ki je tožbo poslalo.", vir: V.zpp, opomba: "Če ne odgovorite, lahko sodišče odloči brez vas. Preverite pravico do brezplačne pravne pomoči." },
+  { id: "sodba", ime: "Sodba", kdo: "okrajno ali okrožno sodišče", dni: 30, pocitnice: true, dejanje: "pritožbo", rodilnik: "pritožbe", kam: "Pritožbo oddate sodišču, ki je sodbo izdalo.", vir: V.zpp, opomba: "Za nekatere spore veljajo krajši roki, zato preverite pravni pouk." },
+  { id: "odpoved", ime: "Odpoved službe", kdo: "delodajalec", dni: 30, premik: false, fikcija: 8, dejanje: "tožbo", rodilnik: "tožbe", kam: "Tožbo oddate delovnemu sodišču.", vir: V.zutd, opomba: "Ta rok se ne podaljša, niti zaradi sodnih počitnic. Teče od vročitve odpovedi, ne od zadnjega delovnega dne." },
 ];
 
 // ---------- življenjski dogodki ----------
@@ -354,9 +365,9 @@ export const DOGODKI = [
   },
   {
     id: "sluzba", ime: "Izguba službe", vprasanje: "Zadnji dan zaposlitve", koraki: [
-      { k: (d) => L.dodaj(d, 1), ime: "Prijava na zavodu za zaposlovanje", o: "Prijavite se prvi dan. Od takrat teče nadomestilo.", v: V.zutd },
-      { k: (d) => L.dodaj(d, 30), ime: "Vloga za denarno nadomestilo", o: `V 30 dneh po koncu zaposlitve. Prve tri mesece 80 % osnove, od ${evri(0.7 * Z.minPlaca)} do ${evri(1.3 * Z.minPlaca)} bruto. Vsak zamujen dan skrajša prejemanje.`, v: V.trgDela },
-      { k: () => null, ime: "Tožba zoper odpoved", o: "30 dni od dneva, ko ste odpoved prejeli. Datum izračunajte zgoraj, pri prejeti pošti.", v: V.dopust },
+      { k: (d) => L.dodaj(d, 1), ime: "Prijava na zavodu za zaposlovanje", o: "Prijavite se čim prej, po spletu, osebno ali po pošti. Hkrati oddajte vlogo za nadomestilo.", v: V.zutdPrijava },
+      { k: (d) => L.dodaj(d, 30), ime: "Vloga za denarno nadomestilo", o: `V 30 dneh po koncu zaposlitve. Prve tri mesece 80 % osnove, od ${evri(0.7 * Z.minPlaca)} do ${evri(1.3 * Z.minPlaca)} bruto. Od 31. dne naprej vsak dan zamude skrajša prejemanje.`, v: V.zutd },
+      { k: () => null, ime: "Tožba zoper odpoved", o: "30 dni od dneva, ko ste odpoved prejeli. Datum izračunajte zgoraj, pri prejeti pošti.", v: V.zutd },
       { k: () => null, ime: "Zadnji obračun", o: "Preverite sorazmerni regres, sorazmerni zimski regres, neizrabljen dopust in odpravnino, če gre za poslovni razlog.", v: V.zimski },
       { k: () => null, ime: "Nižji dohodek, nove pravice", o: "Centru za socialno delo sporočite spremembo: otroški dodatek, vrtec in štipendija se lahko zvišajo.", v: V.vodnik },
     ],
@@ -364,8 +375,8 @@ export const DOGODKI = [
   {
     id: "smrt", ime: "Smrt bližnjega", vprasanje: "Datum smrti", koraki: [
       { k: () => null, najprej: true, ime: "Pogreb", o: "Smrt v bolnišnici ali domu prijavi ustanova. Pogrebna služba uredi večino papirjev, zato ji izročite osebni dokument pokojnega.", v: V.pogrebnina },
-      { k: () => null, ime: "Pogrebnina in posmrtnina", o: "Za svojce z nizkimi dohodki. Vloga je ena sama, oddate jo na centru za socialno delo.", v: V.pogrebnina },
-      { k: (d) => L.dodajMesece(d, 6), ime: "Vdovska ali družinska pokojnina", o: "Zahtevo na ZPIZ oddajte v šestih mesecih, da se izplača od smrti naprej.", v: V.vdovska },
+      { k: (d) => L.dodajMesece(d, 12), ime: "Pogrebnina in posmrtnina", o: `Za svojce z nizkimi dohodki: do ${evri(2 * Z.minDohodek, 2)} za stroške pogreba in ${evri(Z.minDohodek, 2)} posmrtnine. Ena vloga na centru za socialno delo, v enem letu po smrti.`, v: V.pogrebnina },
+      { k: (d) => L.dodajMesece(d, 6), ime: "Vdovska ali družinska pokojnina", o: "ZPIZ jo izplača največ za šest mesecev nazaj, zato zahtevo oddajte do takrat.", v: V.zpizVdovska },
       { k: () => null, ime: "Položnice in naročnine", o: "Prenesite ali odpovejte elektriko, telefon, RTV-prispevek in zavarovanja. Ne plačujte dolgov pokojnega, dokler ni jasno, ali dediščino sprejmete.", v: V.rtv },
     ],
   },
@@ -394,8 +405,8 @@ export const KOLEDAR = [
   ["2026-12-31", "Dva tedna dopusta", "Kar je manj kot dva tedna, se ne prenese.", V.dopust],
   ["2027-02-07", "Nova uradna kuverta", "Pismo takoj v nabiralnik, vročeno po 7 dneh.", V.zupNovo],
   ["2027-02-15", "Olajšava za otroke", "Nov rok, samo še prek eDavkov.", V.vdc],
-  ["2027-03-31", "Zamaknjen zimski regres", "Skrajni rok, če ga je delodajalec smel odložiti.", V.zimski],
   ["2027-06-30", "Lanski dopust", "Do takrat izrabite preneseni dopust.", V.dopust],
+  ["2027-06-30", "Letni dodatek", "Upokojenci ga dobijo z junijsko pokojnino.", V.letniDodatek],
   ["2027-07-01", "Regres", "Zadnji dan za izplačilo regresa.", V.regres],
   ["2027-07-31", "Napoved dohodnine", "Če do takrat niste dobili izračuna, jo oddate sami.", V.napoved],
   ["2027-08-31", "Štipendija za dijake", "Prva vloga za državno štipendijo.", V.stipendija],

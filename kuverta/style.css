@@ -6,7 +6,7 @@
 
 :root{
   color-scheme:light;
-  --rumena:#ffcf26; --modra:#8fbcf8; --modra-t:#5e97e8; --crnilo:#13214d; --papir:#fff; --rdeca-papir:#b5121f;
+  --rumena:#ffcf26; --modra:#8fbcf8; --modra-t:#5e97e8; --crnilo:#13214d; --papir:#fff; --rdeca-papir:#9c0d18;
   --bg:#fff; --fg:#13214d; --tiho:#4b5779; --crta:#cfd8ea; --polje:#fff; --rob:#7583a8; --rdeca:#b5121f;
   --gumb:#13214d; --gumb-fg:#fff; --izbrano:#13214d; --izbrano-fg:#fff;
   --bg-posta:#a9ccfb; --bg-dopisi:#13214d; --bg-noga:#13214d; --celica:#fff;
@@ -15,10 +15,10 @@
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   color-scheme:dark; --rumena:#f0bb14; --bg:#0e1734; --fg:#eaf0ff; --tiho:#afbbdc; --crta:#2c3966; --polje:#18234a; --rob:#6b7bad; --rdeca:#ff9a94;
-  --gumb:#f0bb14; --gumb-fg:#13214d; --izbrano:#8fbcf8; --izbrano-fg:#13214d; --bg-posta:#1b2f68; --bg-dopisi:#131e42; --bg-noga:#080e22; --celica:#6d8be0}}
+  --gumb:#f0bb14; --gumb-fg:#13214d; --izbrano:#8fbcf8; --izbrano-fg:#13214d; --bg-posta:#1b2f68; --bg-dopisi:#131e42; --bg-noga:#080e22; --celica:#5876c8}}
 :root[data-theme=dark]{
   color-scheme:dark; --rumena:#f0bb14; --bg:#0e1734; --fg:#eaf0ff; --tiho:#afbbdc; --crta:#2c3966; --polje:#18234a; --rob:#6b7bad; --rdeca:#ff9a94;
-  --gumb:#f0bb14; --gumb-fg:#13214d; --izbrano:#8fbcf8; --izbrano-fg:#13214d; --bg-posta:#1b2f68; --bg-dopisi:#131e42; --bg-noga:#080e22; --celica:#6d8be0}
+  --gumb:#f0bb14; --gumb-fg:#13214d; --izbrano:#8fbcf8; --izbrano-fg:#13214d; --bg-posta:#1b2f68; --bg-dopisi:#131e42; --bg-noga:#080e22; --celica:#5876c8}
 
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -227,7 +227,7 @@ button,summary,label,select{cursor:pointer}
 .znamka .mesec{font-weight:600;margin:8px 0 auto}
 .znamka b{font-size:1.12rem;line-height:1.2;margin-top:20px}
 .znamka .o{line-height:1.35;margin-top:4px}
-.znamka .cez{position:absolute;right:clamp(9px,1.4vw,18px);top:clamp(10px,1.4vw,18px);width:clamp(62px,7vw,80px);height:clamp(62px,7vw,80px);background:inherit;border:2px solid var(--rdeca-papir);border-radius:50%;color:var(--rdeca-papir);display:grid;place-content:center;text-align:center;font:400 .875rem/1.1 var(--pisalni);transform:rotate(-12deg)}
+.znamka .cez{position:absolute;right:clamp(9px,1.4vw,18px);top:clamp(10px,1.4vw,18px);width:clamp(62px,7vw,80px);height:clamp(62px,7vw,80px);background:inherit;border:2px solid;border-radius:50%;color:var(--rdeca-papir);display:grid;place-content:center;text-align:center;font:400 .875rem/1.1 var(--pisalni);transform:rotate(-12deg)}
 .znamke li:nth-child(5n+4) .cez{color:#ffb3ae}
 
 /* ---------- noga ---------- */
